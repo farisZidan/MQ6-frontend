@@ -10,6 +10,7 @@ import type {
 
 export interface GasStatusChangePayload {
   deviceId: string;
+  deviceCode: string;
   previousStatus: GasStatus;
   newStatus: GasStatus;
   rawValue: number;

@@ -45,7 +45,28 @@ async function requestJson<T>(endpoint: string, init?: RequestInit): Promise<T> 
 }
 
 export function fetchDashboard(): Promise<DashboardPayload> {
-  return requestJson<{ success: boolean; data: DashboardPayload }>('/api/v1/dashboard').then((res) => res.data);
+  return requestJson<{ success: boolean; data: DashboardPayload }>('/api/v1/dashboard').then((res) => {
+    const data = res.data;
+    if (data && data.lastReading) {
+      return {
+        ...data,
+        lastReading: {
+          ...data.lastReading,
+          deviceCode: data.lastReading.deviceCode || data.lastReading.deviceId,
+        },
+      };
+    }
+    if (data && Array.isArray(data.recentEvents)) {
+      return {
+        ...data,
+        recentEvents: data.recentEvents.map((e: any) => ({
+          ...e,
+          deviceCode: e.deviceCode || e.deviceId,
+        })),
+      };
+    }
+    return data;
+  });
 }
 
 export function fetchSensorHistory(params: {
@@ -61,7 +82,19 @@ export function fetchSensorHistory(params: {
   if (params.from) search.set('from', params.from);
   if (params.to) search.set('to', params.to);
   if (params.deviceId && params.deviceId !== 'ALL') search.set('deviceId', params.deviceId);
-  return requestJson<{ success: boolean; data: any }>(`/api/v1/sensors/history?${search.toString()}`).then((res) => res.data);
+  return requestJson<{ success: boolean; data: any }>(`/api/v1/sensors/history?${search.toString()}`).then((res) => {
+    const data = res.data;
+    if (data && Array.isArray(data.items)) {
+      return {
+        ...data,
+        items: data.items.map((r: any) => ({
+          ...r,
+          deviceCode: r.deviceCode || r.deviceId,
+        })),
+      };
+    }
+    return data;
+  });
 }
 
 export function postSensorReading(payload: { deviceId: string; rawValue: number }) {
@@ -82,6 +115,7 @@ export function fetchDevicesStatus(): Promise<{
     return {
       devices: Array.isArray(devices) ? devices.map((d: any) => ({
         deviceId: d.deviceCode || d.id,
+        deviceCode: d.deviceCode || d.id,
         name: d.name,
         location: d.location || '-',
         sensorType: 'MQ-6',
@@ -120,6 +154,7 @@ export function fetchEvents(params: {
           id: e.id,
           type: e.eventType || 'GAS_STATUS_CHANGE',
           deviceId: e.deviceId,
+          deviceCode: e.deviceCode || e.deviceId,
           previousStatus: e.previousStatus,
           newStatus: e.currentStatus || e.newStatus,
           message: e.description,

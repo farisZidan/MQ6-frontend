@@ -13,6 +13,7 @@ export interface SystemSettings {
 export interface SensorReading {
   id: string;
   deviceId: string;
+  deviceCode: string;
   rawValue: number;
   gasStatus: GasStatus;
   capturedAt: string;
@@ -20,6 +21,7 @@ export interface SensorReading {
 
 export interface DeviceStatusItem {
   deviceId: string;
+  deviceCode: string;
   name: string;
   location: string;
   sensorType: string;
@@ -33,6 +35,7 @@ export interface SystemEvent {
   id: string;
   type: EventType;
   deviceId: string;
+  deviceCode: string;
   previousStatus?: string;
   newStatus: string;
   rawValue?: number;
@@ -194,14 +197,18 @@ export function validateSettingsInput(
 
 export function filterReadingsByQuery(
   readings: SensorReading[],
-  options: { from?: string; to?: string; deviceId?: string }
+  options: { from?: string; to?: string; deviceId?: string; deviceCode?: string }
 ): SensorReading[] {
   const fromTime = options.from ? Date.parse(options.from) : NaN;
   const toTime = options.to ? Date.parse(options.to) : NaN;
   const deviceFilter = options.deviceId && options.deviceId !== 'ALL' ? options.deviceId : null;
+  const deviceCodeFilter = options.deviceCode && options.deviceCode !== 'ALL' ? options.deviceCode : null;
 
   return readings.filter((r) => {
     if (deviceFilter && r.deviceId !== deviceFilter) {
+      return false;
+    }
+    if (deviceCodeFilter && r.deviceCode !== deviceCodeFilter) {
       return false;
     }
     const ts = Date.parse(r.capturedAt);

@@ -137,7 +137,7 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
                       {device.name}
                     </h3>
                     <p className="text-xs font-mono text-[#5A6D65] mt-0.5">
-                      {device.deviceId} · {device.sensorType}
+                      {device.deviceCode || device.deviceId} · {device.sensorType}
                     </p>
                   </div>
                   <DeviceStatusBadge status={device.status} />
@@ -173,7 +173,7 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleToggleStatus(device)}
-                    aria-label={`${isOnline ? 'Set Offline' : 'Set Online'} perangkat ${device.deviceId}`}
+                    aria-label={`${isOnline ? 'Set Offline' : 'Set Online'} perangkat ${device.deviceCode || device.deviceId}`}
                     className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                       isOnline
                         ? 'border-[#185E45]/20 bg-[#EBF3EE] text-[#185E45] hover:bg-[#DCE9E1]'
