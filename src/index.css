@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f3f6f3;
+    color: #1e2b26;
+    overflow-x: hidden;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.megamendung-backdrop {
+  background-color: #f2f5f2;
+  background-image:
+    linear-gradient(180deg, rgba(244, 247, 244, 0.82) 0%, rgba(239, 244, 240, 0.86) 100%),
+    url('/assets/aistudio/background_app_bolo_dewe_ff400517.png');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.megamendung-jade {
+  background-color: #185e45;
+  background-image:
+    linear-gradient(135deg, rgba(21, 83, 61, 0.90) 0%, rgba(28, 107, 79, 0.88) 100%),
+    url('/assets/aistudio/background_app_bolo_dewe_ff400517.png');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

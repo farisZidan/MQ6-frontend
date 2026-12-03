@@ -1,0 +1,6 @@
+{
+  "name": "GasGuard Telemetry",
+  "description": "Sistem monitoring sensor gas real-time responsif untuk desktop dan handphone dengan integrasi Socket.IO, histori telemetri, status perangkat, log audit, dan pengaturan ambang batas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
