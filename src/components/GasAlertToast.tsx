@@ -45,7 +45,7 @@ export function GasAlertToast({ alerts, onDismiss }: GasAlertToastProps) {
                     Perubahan Status Gas · {formatTimeId(alert.capturedAt)}
                   </p>
                   <p className="mt-1 text-sm font-semibold">
-                    {alert.deviceId}: {alert.previousStatus} → {alert.newStatus}
+                    {alert.deviceCode || alert.deviceId}: {alert.previousStatus} → {alert.newStatus}
                   </p>
                   <p className="mt-1 text-xs opacity-90">{alert.message}</p>
                 </div>

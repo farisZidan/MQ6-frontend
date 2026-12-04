@@ -129,7 +129,7 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
                         {formatDateTimeId(evt.createdAt)}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs font-semibold text-[#1E2B26] whitespace-nowrap">
-                        {evt.deviceId}
+                        {evt.deviceCode || evt.deviceId}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs text-[#5A6D65] whitespace-nowrap">
                         {evt.type}
@@ -154,7 +154,7 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
                 <div key={evt.id} className="p-4 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-semibold text-[#1E2B26]">
-                      {evt.deviceId}
+                      {evt.deviceCode || evt.deviceId}
                     </span>
                     <SeverityBadge severity={evt.severity} />
                   </div>

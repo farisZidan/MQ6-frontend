@@ -36,6 +36,7 @@ test('computeOverallSystemStatus picks highest severity among online devices', (
   const devices: DeviceStatusItem[] = [
     {
       deviceId: 'D1',
+      deviceCode: 'MQ6-D1',
       name: 'Node 1',
       location: 'Boiler',
       sensorType: 'MQ-6',
@@ -46,6 +47,7 @@ test('computeOverallSystemStatus picks highest severity among online devices', (
     },
     {
       deviceId: 'D2',
+      deviceCode: 'MQ6-D2',
       name: 'Node 2',
       location: 'Valve',
       sensorType: 'MQ-6',
@@ -56,6 +58,7 @@ test('computeOverallSystemStatus picks highest severity among online devices', (
     },
     {
       deviceId: 'D3',
+      deviceCode: 'MQ6-D3',
       name: 'Node 3',
       location: 'Kitchen',
       sensorType: 'MQ-6',
@@ -99,10 +102,10 @@ test('validateSettingsInput rejects invalid bounds and accepts valid settings', 
 
 test('filterReadingsByQuery and paginateItems slice correctly', () => {
   const readings: SensorReading[] = [
-    { id: '1', deviceId: 'A', rawValue: 100, gasStatus: 'NORMAL', capturedAt: '2026-11-30T01:00:00.000Z' },
-    { id: '2', deviceId: 'B', rawValue: 350, gasStatus: 'WARNING', capturedAt: '2026-11-30T02:00:00.000Z' },
-    { id: '3', deviceId: 'A', rawValue: 720, gasStatus: 'DANGER', capturedAt: '2026-11-30T03:00:00.000Z' },
-    { id: '4', deviceId: 'A', rawValue: 200, gasStatus: 'NORMAL', capturedAt: '2026-11-30T04:00:00.000Z' },
+    { id: '1', deviceId: 'A', deviceCode: 'MQ6-A', rawValue: 100, gasStatus: 'NORMAL', capturedAt: '2026-11-30T01:00:00.000Z' },
+    { id: '2', deviceId: 'B', deviceCode: 'MQ6-B', rawValue: 350, gasStatus: 'WARNING', capturedAt: '2026-11-30T02:00:00.000Z' },
+    { id: '3', deviceId: 'A', deviceCode: 'MQ6-A', rawValue: 720, gasStatus: 'DANGER', capturedAt: '2026-11-30T03:00:00.000Z' },
+    { id: '4', deviceId: 'A', deviceCode: 'MQ6-A', rawValue: 200, gasStatus: 'NORMAL', capturedAt: '2026-11-30T04:00:00.000Z' },
   ];
 
   const filtered = filterReadingsByQuery(readings, {

@@ -237,7 +237,7 @@ export function TelemetryChart({
 
           {activePoint && (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#185E45] text-white text-xs font-mono">
-              <span>{activePoint.reading.deviceId}</span>
+              <span>{activePoint.reading.deviceCode || activePoint.reading.deviceId}</span>
               <span>
                 ADC: <strong className="text-white">{activePoint.reading.rawValue}</strong> ·{' '}
                 {activePoint.reading.gasStatus}

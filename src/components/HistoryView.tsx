@@ -91,11 +91,16 @@ export function HistoryView({ latestLiveReading }: HistoryViewProps) {
               className="w-full min-h-[44px] px-3 rounded-lg border border-[#185E45]/20 bg-white text-sm font-mono text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#359B5E]"
             >
               <option value="ALL">Semua Perangkat</option>
-              {devices.map((id) => (
-                <option key={id} value={id}>
-                  {id}
-                </option>
-              ))}
+              {devices.map((id) => {
+                // Find the reading with this deviceId to get deviceCode
+                const reading = readings.find(r => r.deviceId === id);
+                const displayCode = reading ? (reading.deviceCode || reading.deviceId) : id;
+                return (
+                  <option key={id} value={id}>
+                    {displayCode}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -218,7 +223,7 @@ export function HistoryView({ latestLiveReading }: HistoryViewProps) {
                         {formatDateTimeId(r.capturedAt)}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs font-semibold text-[#1E2B26]">
-                        {r.deviceId}
+                        {r.deviceCode || r.deviceId}
                       </td>
                       <td className="py-3 px-4 font-mono text-sm font-semibold text-[#1E2B26] text-right">
                         {r.rawValue}
@@ -236,7 +241,7 @@ export function HistoryView({ latestLiveReading }: HistoryViewProps) {
               {readings.map((r) => (
                 <div key={r.id} className="p-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="font-mono text-xs font-semibold text-[#1E2B26]">{r.deviceId}</p>
+                    <p className="font-mono text-xs font-semibold text-[#1E2B26]">{r.deviceCode || r.deviceId}</p>
                     <p className="font-mono text-xs text-[#5A6D65] mt-0.5">
                       {formatDateTimeId(r.capturedAt)}
                     </p>

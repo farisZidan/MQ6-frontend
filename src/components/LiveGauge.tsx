@@ -39,7 +39,7 @@ export function LiveGauge({ reading, thresholds }: LiveGaugeProps) {
               Pembacaan Sensor Terakhir (lastReading)
             </p>
             <h2 className="mt-1.5 text-lg sm:text-xl font-semibold text-white font-mono truncate">
-              {reading.deviceId}
+              {reading.deviceCode || reading.deviceId}
             </h2>
           </div>
           <GasStatusBadge status={reading.gasStatus} size="sm" />

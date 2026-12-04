@@ -198,7 +198,7 @@ export function DashboardView({
                         {formatDateTimeId(evt.createdAt)}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs font-semibold text-[#1E2B26] whitespace-nowrap">
-                        {evt.deviceId}
+                        {evt.deviceCode || evt.deviceId}
                       </td>
                       <td className="py-3 px-4">
                         <SeverityBadge severity={evt.severity} />
@@ -221,7 +221,7 @@ export function DashboardView({
                 <div key={evt.id} className="p-4 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-semibold text-[#1E2B26]">
-                      {evt.deviceId}
+                      {evt.deviceCode || evt.deviceId}
                     </span>
                     <SeverityBadge severity={evt.severity} />
                   </div>
