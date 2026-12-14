@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Bell,
@@ -16,15 +16,14 @@ import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
 import {
   useDashboardSocket,
-  type DeviceStatusPayload,
-  type GasStatusChangePayload,
-  type SensorUpdatePayload,
+  type DeviceStatusUpdatePayload,
 } from './hooks/useDashboardSocket';
-import { fetchDashboard, fetchSensorHistory } from './lib/api';
+import { fetchDashboard, fetchDevicesStatus, fetchSensorHistory } from './lib/api';
 import {
   DEFAULT_SETTINGS,
   type DashboardPayload,
-  type DeviceStatusItem,
+  type DeviceConnectionStatus,
+  type GasStatus,
   type SensorReading,
   type SystemEvent,
   type SystemSettings,
@@ -83,23 +82,32 @@ export default function App() {
 
   // Latest real-time Socket.IO events forwarded to child tabs
   const [latestLiveReading, setLatestLiveReading] = useState<SensorReading | null>(null);
-  const [latestDeviceUpdate, setLatestDeviceUpdate] = useState<DeviceStatusItem | null>(null);
+  const [latestDeviceUpdate, setLatestDeviceUpdate] = useState<DeviceStatusUpdatePayload | null>(null);
   const [latestLiveEvent, setLatestLiveEvent] = useState<SystemEvent | null>(null);
+  const deviceStatesRef = useRef<Record<string, DeviceConnectionStatus>>({});
   const [alerts, setAlerts] = useState<ActiveAlertItem[]>([]);
 
   const loadInitialData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [dashRes, histRes] = await Promise.all([
+      const [dashRes, histRes, devRes] = await Promise.all([
         fetchDashboard(),
         fetchSensorHistory({ page: 1, limit: 20 }),
+        fetchDevicesStatus().catch(() => null),
       ]);
       setDashboard({
         ...dashRes,
         thresholds: dashRes.thresholds || DEFAULT_SETTINGS,
       });
       setLiveHistory(histRes.items);
+      if (devRes) {
+        const nextMap: Record<string, DeviceConnectionStatus> = {};
+        for (const d of devRes.devices) {
+          nextMap[d.deviceCode || d.deviceId] = d.status;
+        }
+        deviceStatesRef.current = nextMap;
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data server.');
     } finally {
@@ -116,45 +124,38 @@ export default function App() {
   }, []);
 
   const { connected } = useDashboardSocket({
-    onDashboardSync: (payload) => {
-      setDashboard(payload);
-    },
-    onSensorUpdate: (payload: SensorUpdatePayload) => {
-      setLatestLiveReading(payload.reading);
+    onSensorUpdate: (reading: SensorReading) => {
+      setLatestLiveReading(reading);
       setDashboard((prev) =>
         prev
           ? {
               ...prev,
-              systemStatus: payload.systemStatus,
-              activeDevices: payload.activeDevices,
-              totalDevices: payload.totalDevices,
-              lastReading: payload.reading,
+              systemStatus: reading.gasStatus,
+              lastReading: reading,
             }
           : prev
       );
       setLiveHistory((prev) => {
-        if (prev.some((r) => r.id === payload.reading.id)) return prev;
-        return [payload.reading, ...prev].slice(0, 24);
+        if (prev.some((r) => r.id === reading.id)) return prev;
+        return [reading, ...prev].slice(0, 24);
       });
     },
-    onGasStatusChange: (payload: GasStatusChangePayload) => {
-      const toastId = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setAlerts((prev) => [{ ...payload, toastId }, ...prev].slice(0, 3));
-      window.setTimeout(() => {
-        setAlerts((prev) => prev.filter((a) => a.toastId !== toastId));
-      }, 9000);
-    },
-    onDeviceStatus: (payload: DeviceStatusPayload) => {
-      setLatestDeviceUpdate(payload.device);
-      setDashboard((prev) =>
-        prev
+    onDeviceStatus: (payload: DeviceStatusUpdatePayload) => {
+      setLatestDeviceUpdate(payload);
+      const key = payload.deviceCode || payload.deviceId;
+      const next = { ...deviceStatesRef.current, [key]: payload.connectionStatus };
+      deviceStatesRef.current = next;
+      const entries = Object.values(next);
+      const onlineCount = entries.filter((s) => s === 'ONLINE').length;
+      const totalCount = entries.length;
+      setDashboard((dash) =>
+        dash
           ? {
-              ...prev,
-              activeDevices: payload.activeDevices,
-              totalDevices: payload.totalDevices,
-              systemStatus: payload.systemStatus,
+              ...dash,
+              activeDevices: onlineCount,
+              totalDevices: Math.max(dash.totalDevices, totalCount),
             }
-          : prev
+          : dash
       );
     },
     onEventNew: (event: SystemEvent) => {
@@ -167,6 +168,31 @@ export default function App() {
           recentEvents: [event, ...prev.recentEvents].slice(0, 8),
         };
       });
+
+      const isGasTransition =
+        (event.type === 'STATUS_CHANGED' ||
+          event.type === 'GAS_STATUS_CHANGED' ||
+          event.type === 'GAS_STATUS_CHANGE') &&
+        event.previousStatus &&
+        event.newStatus;
+
+      if (isGasTransition) {
+        const toastId = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const alertItem: ActiveAlertItem = {
+          toastId,
+          deviceId: event.deviceId,
+          deviceCode: event.deviceCode,
+          previousStatus: event.previousStatus as GasStatus,
+          newStatus: event.newStatus as GasStatus,
+          rawValue: event.rawValue,
+          capturedAt: event.createdAt,
+          message: event.message,
+        };
+        setAlerts((prev) => [alertItem, ...prev].slice(0, 3));
+        window.setTimeout(() => {
+          setAlerts((prev) => prev.filter((a) => a.toastId !== toastId));
+        }, 9000);
+      }
     },
   });
 
@@ -269,7 +295,10 @@ export default function App() {
           )}
 
           {activeTab === 'history' && (
-            <HistoryView latestLiveReading={latestLiveReading} />
+            <HistoryView
+              latestLiveReading={latestLiveReading}
+              thresholds={dashboard?.thresholds ?? DEFAULT_SETTINGS}
+            />
           )}
 
           {activeTab === 'devices' && (

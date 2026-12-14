@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { fetchEvents, formatDateTimeId } from '../lib/api';
+import { fetchDevicesStatus, fetchEvents, formatDateTimeId } from '../lib/api';
 import type { SystemEvent } from '../shared/telemetry';
 import { SeverityBadge } from './StatusBadge';
 
@@ -10,7 +10,9 @@ interface EventsViewProps {
 
 export function EventsView({ latestLiveEvent }: EventsViewProps) {
   const [page, setPage] = useState(1);
-  const [limit] = useState(15);
+  const [limit] = useState(20);
+  const [deviceCode, setDeviceCode] = useState<string>('ALL');
+  const [devices, setDevices] = useState<string[]>([]);
   const [severity, setSeverity] = useState<string>('ALL');
   const [events, setEvents] = useState<SystemEvent[]>([]);
   const [total, setTotal] = useState(0);
@@ -18,20 +20,40 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    fetchDevicesStatus()
+      .then((res) => {
+        if (!active) return;
+        const codes = res.devices.map((d) => d.deviceCode).filter(Boolean);
+        setDevices((prev) => Array.from(new Set([...prev, ...codes])));
+      })
+      .catch(() => {
+        // Ignore device list error; events list still works
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadEvents = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchEvents({ page, limit, severity });
+      const res = await fetchEvents({ page, limit, deviceCode });
       setEvents(res.items);
       setTotal(res.total);
       setTotalPages(res.totalPages);
+      const eventCodes = res.items.map((e) => e.deviceCode).filter(Boolean);
+      if (eventCodes.length > 0) {
+        setDevices((prev) => Array.from(new Set([...prev, ...eventCodes])));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat log kejadian.');
     } finally {
       setLoading(false);
     }
-  }, [page, limit, severity]);
+  }, [page, limit, deviceCode]);
 
   useEffect(() => {
     void loadEvents();
@@ -40,14 +62,17 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
   // Append incoming Socket.IO event:new live on page 1
   useEffect(() => {
     if (!latestLiveEvent || page !== 1) return;
-    if (severity !== 'ALL' && latestLiveEvent.severity !== severity) return;
+    if (deviceCode !== 'ALL' && latestLiveEvent.deviceCode !== deviceCode) return;
 
     setEvents((prev) => {
       if (prev.some((e) => e.id === latestLiveEvent.id)) return prev;
       return [latestLiveEvent, ...prev].slice(0, limit);
     });
     setTotal((prev) => prev + 1);
-  }, [latestLiveEvent, page, severity, limit]);
+  }, [latestLiveEvent, page, deviceCode, limit]);
+
+  const visibleEvents =
+    severity === 'ALL' ? events : events.filter((e) => e.severity === severity);
 
   const filterTabs = [
     { key: 'ALL', label: 'Semua' },
@@ -58,7 +83,7 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
 
   return (
     <div className="space-y-5">
-      {/* Header & Severity Filter */}
+      {/* Header & Filters */}
       <section className="bg-white/95 backdrop-blur-sm border border-[#185E45]/12 border-t-[3px] border-t-[#359B5E] rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold text-[#186A50]">
@@ -69,24 +94,40 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#EBF3EE] border border-[#185E45]/10 rounded-xl" role="group" aria-label="Filter level kejadian">
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                setSeverity(tab.key);
-                setPage(1);
-              }}
-              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                severity === tab.key
-                  ? 'bg-[#185E45] text-white shadow-xs'
-                  : 'text-[#43564E] hover:text-[#185E45]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            aria-label="Filter perangkat berdasarkan deviceCode"
+            value={deviceCode}
+            onChange={(e) => {
+              setDeviceCode(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[40px] px-3 rounded-xl border border-[#185E45]/20 bg-white text-xs font-mono text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#359B5E]"
+          >
+            <option value="ALL">Semua Perangkat</option>
+            {devices.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex items-center gap-1 p-1 bg-[#EBF3EE] border border-[#185E45]/10 rounded-xl" role="group" aria-label="Filter level kejadian halaman aktif">
+            {filterTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setSeverity(tab.key)}
+                className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  severity === tab.key
+                    ? 'bg-[#185E45] text-white shadow-xs'
+                    : 'text-[#43564E] hover:text-[#185E45]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -104,7 +145,7 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
               <div key={n} className="h-10 bg-[#EBF3EE] rounded animate-pulse" />
             ))}
           </div>
-        ) : events.length === 0 ? (
+        ) : visibleEvents.length === 0 ? (
           <div className="p-8 text-center text-sm text-[#5A6D65]">
             Tidak ada log kejadian untuk filter yang dipilih.
           </div>
@@ -123,7 +164,7 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#185E45]/10 text-sm">
-                  {events.map((evt) => (
+                  {visibleEvents.map((evt) => (
                     <tr key={evt.id} className="hover:bg-[#EBF3EE]/55 transition-colors">
                       <td className="py-3 px-5 font-mono text-xs text-[#5A6D65] whitespace-nowrap">
                         {formatDateTimeId(evt.createdAt)}
@@ -150,7 +191,7 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
             </div>
 
             <div className="md:hidden divide-y divide-[#185E45]/10">
-              {events.map((evt) => (
+              {visibleEvents.map((evt) => (
                 <div key={evt.id} className="p-4 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-semibold text-[#1E2B26]">
