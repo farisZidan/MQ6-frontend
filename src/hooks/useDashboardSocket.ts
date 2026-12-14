@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { API_BASE_URL, mapSensorReading, mapSystemEvent } from '../lib/api';
 import type {
-  DashboardPayload,
-  DeviceStatusItem,
+  DeviceConnectionStatus,
   GasStatus,
   SensorReading,
   SystemEvent,
@@ -13,30 +13,21 @@ export interface GasStatusChangePayload {
   deviceCode: string;
   previousStatus: GasStatus;
   newStatus: GasStatus;
-  rawValue: number;
+  rawValue?: number;
   capturedAt: string;
   message: string;
 }
 
-export interface SensorUpdatePayload {
-  reading: SensorReading;
-  systemStatus: GasStatus;
-  activeDevices: number;
-  totalDevices: number;
-}
-
-export interface DeviceStatusPayload {
-  device: DeviceStatusItem;
-  activeDevices: number;
-  totalDevices: number;
-  systemStatus: GasStatus;
+export interface DeviceStatusUpdatePayload {
+  deviceId: string;
+  deviceCode: string;
+  connectionStatus: DeviceConnectionStatus;
+  lastSeenAt: string;
 }
 
 interface UseDashboardSocketHandlers {
-  onDashboardSync?: (payload: DashboardPayload) => void;
-  onSensorUpdate?: (payload: SensorUpdatePayload) => void;
-  onGasStatusChange?: (payload: GasStatusChangePayload) => void;
-  onDeviceStatus?: (payload: DeviceStatusPayload) => void;
+  onSensorUpdate?: (reading: SensorReading) => void;
+  onDeviceStatus?: (payload: DeviceStatusUpdatePayload) => void;
   onEventNew?: (event: SystemEvent) => void;
 }
 
@@ -46,8 +37,7 @@ export function useDashboardSocket(handlers: UseDashboardSocketHandlers) {
   handlersRef.current = handlers;
 
   useEffect(() => {
-    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'https://mq6-api.home-lab-server.web.id';
-    const socket: Socket = io(`${apiBaseUrl}/dashboard`, {
+    const socket: Socket = io(`${API_BASE_URL}/dashboard`, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
       reconnection: true,
@@ -62,24 +52,29 @@ export function useDashboardSocket(handlers: UseDashboardSocketHandlers) {
       setConnected(false);
     });
 
-    socket.on('dashboard:sync', (payload: DashboardPayload) => {
-      handlersRef.current.onDashboardSync?.(payload);
+    // Documented flat payload: { readingId, deviceId, deviceCode, rawValue, gasStatus, capturedAt }
+    socket.on('sensor:update', (payload: Record<string, unknown>) => {
+      const raw = (payload?.reading as Record<string, unknown> | undefined) ?? payload;
+      if (!raw) return;
+      handlersRef.current.onSensorUpdate?.(mapSensorReading(raw));
     });
 
-    socket.on('sensor:update', (payload: SensorUpdatePayload) => {
-      handlersRef.current.onSensorUpdate?.(payload);
+    // Documented flat payload: { deviceId, deviceCode, connectionStatus, lastSeenAt }
+    socket.on('device:status', (payload: Record<string, unknown>) => {
+      const raw = (payload?.device as Record<string, unknown> | undefined) ?? payload;
+      if (!raw) return;
+      handlersRef.current.onDeviceStatus?.({
+        deviceId: String(raw.deviceId || raw.id || ''),
+        deviceCode: String(raw.deviceCode || raw.deviceId || ''),
+        connectionStatus: (raw.connectionStatus || raw.status || 'OFFLINE') as DeviceConnectionStatus,
+        lastSeenAt: String(raw.lastSeenAt || raw.last_seen_at || new Date().toISOString()),
+      });
     });
 
-    socket.on('gas:status-change', (payload: GasStatusChangePayload) => {
-      handlersRef.current.onGasStatusChange?.(payload);
-    });
-
-    socket.on('device:status', (payload: DeviceStatusPayload) => {
-      handlersRef.current.onDeviceStatus?.(payload);
-    });
-
-    socket.on('event:new', (event: SystemEvent) => {
-      handlersRef.current.onEventNew?.(event);
+    // Documented payload: { eventId, deviceId, deviceCode, eventType, severity, previousStatus, currentStatus, description, occurredAt }
+    socket.on('event:new', (payload: Record<string, unknown>) => {
+      if (!payload) return;
+      handlersRef.current.onEventNew?.(mapSystemEvent(payload));
     });
 
     return () => {

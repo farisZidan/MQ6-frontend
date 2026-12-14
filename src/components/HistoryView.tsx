@@ -1,28 +1,47 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
-import { fetchSensorHistory, formatDateTimeId } from '../lib/api';
+import { fetchDevicesStatus, fetchSensorHistory, formatDateTimeId } from '../lib/api';
 import { DEFAULT_SETTINGS, type SensorReading, type SystemSettings } from '../shared/telemetry';
 import { GasStatusBadge } from './StatusBadge';
 import { TelemetryChart } from './TelemetryChart';
 
 interface HistoryViewProps {
   latestLiveReading: SensorReading | null;
+  thresholds?: SystemSettings;
 }
 
-export function HistoryView({ latestLiveReading }: HistoryViewProps) {
+export function HistoryView({
+  latestLiveReading,
+  thresholds = DEFAULT_SETTINGS,
+}: HistoryViewProps) {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [deviceId, setDeviceId] = useState('ALL');
+  const [deviceCode, setDeviceCode] = useState('ALL');
 
   const [readings, setReadings] = useState<SensorReading[]>([]);
   const [devices, setDevices] = useState<string[]>([]);
-  const [thresholds, setThresholds] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchDevicesStatus()
+      .then((res) => {
+        if (!active) return;
+        const codes = res.devices.map((d) => d.deviceCode).filter(Boolean);
+        setDevices((prev) => Array.from(new Set([...prev, ...codes])));
+      })
+      .catch(() => {
+        // Fallback: devices list will still populate from fetched readings
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
@@ -30,24 +49,31 @@ export function HistoryView({ latestLiveReading }: HistoryViewProps) {
     try {
       const fromIso = from ? new Date(from).toISOString() : undefined;
       const toIso = to ? new Date(to).toISOString() : undefined;
+      if (fromIso && toIso && Date.parse(fromIso) > Date.parse(toIso)) {
+        setError('Rentang waktu tidak valid: waktu awal tidak boleh melebihi waktu akhir.');
+        setLoading(false);
+        return;
+      }
       const res = await fetchSensorHistory({
         page,
         limit,
         from: fromIso,
         to: toIso,
-        deviceId,
+        deviceCode,
       });
       setReadings(res.items);
       setTotal(res.total);
       setTotalPages(res.totalPages);
-      setThresholds(res.thresholds);
-      setDevices(res.devices);
+      const readingCodes = res.items.map((r) => r.deviceCode).filter(Boolean);
+      if (readingCodes.length > 0) {
+        setDevices((prev) => Array.from(new Set([...prev, ...readingCodes])));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat histori telemetri.');
     } finally {
       setLoading(false);
     }
-  }, [page, limit, from, to, deviceId]);
+  }, [page, limit, from, to, deviceCode]);
 
   useEffect(() => {
     void loadHistory();
@@ -56,19 +82,19 @@ export function HistoryView({ latestLiveReading }: HistoryViewProps) {
   // Append incoming live reading on page 1 when no upper bound filter is set
   useEffect(() => {
     if (!latestLiveReading || page !== 1 || to) return;
-    if (deviceId !== 'ALL' && latestLiveReading.deviceId !== deviceId) return;
+    if (deviceCode !== 'ALL' && latestLiveReading.deviceCode !== deviceCode) return;
 
     setReadings((prev) => {
       if (prev.some((r) => r.id === latestLiveReading.id)) return prev;
       return [latestLiveReading, ...prev].slice(0, limit);
     });
     setTotal((prev) => prev + 1);
-  }, [latestLiveReading, page, to, deviceId, limit]);
+  }, [latestLiveReading, page, to, deviceCode, limit]);
 
   function handleResetFilters() {
     setFrom('');
     setTo('');
-    setDeviceId('ALL');
+    setDeviceCode('ALL');
     setPage(1);
   }
 
@@ -79,28 +105,23 @@ export function HistoryView({ latestLiveReading }: HistoryViewProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <div>
             <label htmlFor="hist-device" className="block text-xs font-semibold text-[#186A50] mb-1.5">
-              Perangkat
+              Perangkat (deviceCode)
             </label>
             <select
               id="hist-device"
-              value={deviceId}
+              value={deviceCode}
               onChange={(e) => {
-                setDeviceId(e.target.value);
+                setDeviceCode(e.target.value);
                 setPage(1);
               }}
               className="w-full min-h-[44px] px-3 rounded-lg border border-[#185E45]/20 bg-white text-sm font-mono text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#359B5E]"
             >
               <option value="ALL">Semua Perangkat</option>
-              {devices.map((id) => {
-                // Find the reading with this deviceId to get deviceCode
-                const reading = readings.find(r => r.deviceId === id);
-                const displayCode = reading ? (reading.deviceCode || reading.deviceId) : id;
-                return (
-                  <option key={id} value={id}>
-                    {displayCode}
-                  </option>
-                );
-              })}
+              {devices.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
             </select>
           </div>
 
