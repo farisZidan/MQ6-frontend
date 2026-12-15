@@ -201,7 +201,7 @@ export function HistoryView({
         <div className="px-5 py-4 border-b border-[#185E45]/10 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-[#186A50]">
-              Tabel Data Sensor (GET /api/v1/sensors/history)
+              Riwayat Pembacaan Sensor
             </h2>
             <p className="text-xs text-[#5A6D65] font-mono mt-0.5">
               Total {total} rekaman · Halaman {page} dari {totalPages}

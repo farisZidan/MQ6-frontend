@@ -100,7 +100,7 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
       <section className="bg-white/95 backdrop-blur-sm border border-[#185E45]/12 border-t-[3px] border-t-[#359B5E] rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold text-[#186A50]">
-            Status Koneksi Perangkat Sensor (GET /api/v1/devices/status)
+            Status Koneksi Perangkat Sensor
           </h2>
           <p className="text-xs text-[#5A6D65] mt-0.5 font-mono">
             {onlineCount} ONLINE · {devices.length - onlineCount} OFFLINE · Total {devices.length} node

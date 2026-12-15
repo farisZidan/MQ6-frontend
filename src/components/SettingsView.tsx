@@ -157,7 +157,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
               Autentikasi Konfigurasi Sistem
             </h2>
             <p className="text-xs text-[#5A6D65] mt-0.5">
-              Login admin (POST /api/v1/auth/login) untuk mengakses /api/v1/settings.
+              Login admin untuk mengakses.
             </p>
           </div>
         </div>
@@ -221,7 +221,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#185E45]/12">
           <div>
             <h2 className="text-base font-semibold text-[#186A50]">
-              Konfigurasi Ambang Batas & Kalibrasi ADC (/api/v1/settings)
+              Konfigurasi Ambang Batas & Kalibrasi ADC
             </h2>
             <p className="text-xs text-[#5A6D65] mt-0.5">
               Mengatur parameter evaluasi status gas dan margin hysteresis di server.

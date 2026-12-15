@@ -87,7 +87,7 @@ export function EventsView({ latestLiveEvent }: EventsViewProps) {
       <section className="bg-white/95 backdrop-blur-sm border border-[#185E45]/12 border-t-[3px] border-t-[#359B5E] rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold text-[#186A50]">
-            Log Audit Kejadian & Peringatan (GET /api/v1/events)
+            Log Audit Kejadian & Peringatan
           </h2>
           <p className="text-xs text-[#5A6D65] font-mono mt-0.5">
             Total {total} kejadian · Halaman {page} dari {totalPages}
