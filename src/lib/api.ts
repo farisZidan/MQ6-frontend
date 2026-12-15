@@ -6,6 +6,14 @@ import {
   type SensorReading,
   type SystemEvent,
   type SystemSettings,
+import {
+  DEFAULT_SETTINGS,
+  type DashboardPayload,
+  type DeviceStatusItem,
+  type PaginatedResult,
+  type SensorReading,
+  type SystemEvent,
+  type SystemSettings,
 } from '../shared/telemetry';
 
 export const API_BASE_URL =
@@ -36,6 +44,17 @@ export function setAuthToken(token: string | null): void {
   } catch {
     // Ignore storage errors in restricted contexts
   }
+  try {
+    if (typeof window !== 'undefined') {
+      if (token) {
+        window.sessionStorage.setItem(AUTH_STORAGE_KEY, token);
+      } else {
+        window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
 }
 
 export function getAuthToken(): string | null {
@@ -55,6 +74,10 @@ async function requestJson<T>(endpoint: string, init?: RequestInit): Promise<T> 
   const res = await fetch(url, { ...init, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const message = Array.isArray(data.message)
+      ? data.message.join(', ')
+      : data.message || data.error || `HTTP ${res.status}`;
+    const err = new Error(message) as Error & {
     const message = Array.isArray(data.message)
       ? data.message.join(', ')
       : data.message || data.error || `HTTP ${res.status}`;
@@ -192,11 +215,29 @@ export function fetchSensorHistory(params: {
   to?: string;
   deviceCode?: string;
 }): Promise<PaginatedResult<SensorReading>> {
+  deviceCode?: string;
+}): Promise<PaginatedResult<SensorReading>> {
   const search = new URLSearchParams();
   if (params.page) search.set('page', String(params.page));
   if (params.limit) search.set('limit', String(params.limit));
   if (params.from) search.set('from', params.from);
   if (params.to) search.set('to', params.to);
+  if (params.deviceCode && params.deviceCode !== 'ALL') {
+    search.set('deviceCode', params.deviceCode);
+  }
+  const qs = search.toString();
+  return requestJson<{ success: boolean; data: { items?: unknown[]; meta?: Record<string, number> } }>(
+    `/api/v1/sensors/history${qs ? `?${qs}` : ''}`
+  ).then((res) => {
+    const data = res.data || {};
+    const items = Array.isArray(data.items) ? data.items.map(mapSensorReading) : [];
+    return {
+      items,
+      total: data.meta?.total ?? items.length,
+      page: data.meta?.page ?? params.page ?? 1,
+      limit: data.meta?.limit ?? params.limit ?? 50,
+      totalPages: Math.max(1, data.meta?.totalPages ?? 1),
+    };
   if (params.deviceCode && params.deviceCode !== 'ALL') {
     search.set('deviceCode', params.deviceCode);
   }
@@ -233,16 +274,45 @@ export function fetchDevicesStatus(): Promise<{
       };
     }
   );
+  return requestJson<{ success: boolean; data: unknown[] }>('/api/v1/devices/status').then(
+    (res) => {
+      const rawDevices = Array.isArray(res.data) ? res.data : [];
+      const devices = rawDevices.map(mapDeviceStatusItem);
+      const onlineCount = devices.filter((d) => d.status === 'ONLINE').length;
+      return {
+        devices,
+        onlineCount,
+        totalCount: devices.length,
+      };
+    }
+  );
 }
 
 export function fetchEvents(params: {
   page?: number;
   limit?: number;
   deviceCode?: string;
+  deviceCode?: string;
 }): Promise<PaginatedResult<SystemEvent>> {
   const search = new URLSearchParams();
   if (params.page) search.set('page', String(params.page));
   if (params.limit) search.set('limit', String(params.limit));
+  if (params.deviceCode && params.deviceCode !== 'ALL') {
+    search.set('deviceCode', params.deviceCode);
+  }
+  const qs = search.toString();
+  return requestJson<{ success: boolean; data: { items?: unknown[]; meta?: Record<string, number> } }>(
+    `/api/v1/events${qs ? `?${qs}` : ''}`
+  ).then((res) => {
+    const data = res.data || {};
+    const items = Array.isArray(data.items) ? data.items.map(mapSystemEvent) : [];
+    return {
+      items,
+      total: data.meta?.total ?? items.length,
+      page: data.meta?.page ?? params.page ?? 1,
+      limit: data.meta?.limit ?? params.limit ?? 20,
+      totalPages: Math.max(1, data.meta?.totalPages ?? 1),
+    };
   if (params.deviceCode && params.deviceCode !== 'ALL') {
     search.set('deviceCode', params.deviceCode);
   }
@@ -268,11 +338,19 @@ export function fetchHealth(): Promise<{
   services: { database: string; backend: string };
 }> {
   return requestJson('/api/v1/health');
+export function fetchHealth(): Promise<{
+  status: string;
+  timestamp: string;
+  services: { database: string; backend: string };
+}> {
+  return requestJson('/api/v1/health');
 }
 
 export function loginAdmin(username: string, password: string): Promise<string> {
+export function loginAdmin(username: string, password: string): Promise<string> {
   return requestJson<{ success: boolean; data: { accessToken: string } }>('/api/v1/auth/login', {
     method: 'POST',
+    body: JSON.stringify({ username, password }),
     body: JSON.stringify({ username, password }),
   }).then((res) => {
     const token = res.data.accessToken;
@@ -285,12 +363,18 @@ export function fetchSettings(): Promise<SystemSettings> {
   return requestJson<{ success: boolean; data: unknown }>('/api/v1/settings').then((res) =>
     mapSystemSettings(res.data)
   );
+  return requestJson<{ success: boolean; data: unknown }>('/api/v1/settings').then((res) =>
+    mapSystemSettings(res.data)
+  );
 }
 
 export function saveSettings(settings: Partial<SystemSettings>): Promise<SystemSettings> {
   return requestJson<{ success: boolean; data: unknown }>('/api/v1/settings', {
+export function saveSettings(settings: Partial<SystemSettings>): Promise<SystemSettings> {
+  return requestJson<{ success: boolean; data: unknown }>('/api/v1/settings', {
     method: 'PATCH',
     body: JSON.stringify(settings),
+  }).then((res) => mapSystemSettings(res.data));
   }).then((res) => mapSystemSettings(res.data));
 }
 
