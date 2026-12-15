@@ -1,7 +1,15 @@
 export type GasStatus = 'NORMAL' | 'WARNING' | 'DANGER';
 export type DeviceConnectionStatus = 'ONLINE' | 'OFFLINE';
 export type EventSeverity = 'INFO' | 'WARNING' | 'DANGER';
-export type EventType = 'GAS_STATUS_CHANGE' | 'DEVICE_STATUS_CHANGE' | 'SYSTEM_CONFIG';
+export type EventType =
+  | 'GAS_STATUS_CHANGE'
+  | 'GAS_STATUS_CHANGED'
+  | 'STATUS_CHANGED'
+  | 'DEVICE_STATUS_CHANGE'
+  | 'DEVICE_ONLINE'
+  | 'DEVICE_OFFLINE'
+  | 'SYSTEM_CONFIG'
+  | (string & {});
 
 export interface SystemSettings {
   warningThreshold: number;
@@ -14,9 +22,12 @@ export interface SensorReading {
   id: string;
   deviceId: string;
   deviceCode: string;
+  deviceName?: string;
+  messageId?: string;
   rawValue: number;
   gasStatus: GasStatus;
   capturedAt: string;
+  receivedAt?: string;
 }
 
 export interface DeviceStatusItem {
@@ -27,6 +38,8 @@ export interface DeviceStatusItem {
   sensorType: string;
   status: DeviceConnectionStatus;
   last_seen_at: string;
+  firmwareVersion?: string;
+  isActive?: boolean;
   lastRawValue: number | null;
   lastGasStatus: GasStatus;
 }
@@ -36,7 +49,8 @@ export interface SystemEvent {
   type: EventType;
   deviceId: string;
   deviceCode: string;
-  previousStatus?: string;
+  deviceName?: string;
+  previousStatus?: string | null;
   newStatus: string;
   rawValue?: number;
   message: string;

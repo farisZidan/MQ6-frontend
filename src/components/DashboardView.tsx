@@ -123,15 +123,15 @@ export function DashboardView({
           <div className="text-xs font-mono text-[#233830] space-y-1.5">
             <div className="flex items-center gap-3 flex-wrap">
               <span>
-                Warn: <strong className="text-sm text-amber-700">{dashboard.thresholds?.warningThreshold}</strong>
+                Warn: <strong className="text-sm text-amber-700">{thresholds.warningThreshold}</strong>
               </span>
               <span className="text-[#185E45]/25">·</span>
               <span>
-                Danger: <strong className="text-sm text-rose-700">{dashboard.thresholds?.dangerThreshold}</strong>
+                Danger: <strong className="text-sm text-rose-700">{thresholds.dangerThreshold}</strong>
               </span>
             </div>
             <div className="text-[#5A6D65]">
-              Hysteresis: {dashboard.thresholds?.hysteresisMargin} · ADC Max: {dashboard.thresholds?.adcMaxValue}
+              Hysteresis: {thresholds.hysteresisMargin} · ADC Max: {thresholds.adcMaxValue}
             </div>
           </div>
         </div>

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, KeyRound, Lock, LogOut, Save } from 'lucide-react';
+import { CheckCircle2, Lock, LogOut, Save } from 'lucide-react';
 import {
-  fetchAuthStatus,
   fetchSettings,
-  loginAdminPasscode,
+  getAuthToken,
+  loginAdmin,
   saveSettings,
   setAuthToken,
-  setupAdminPasscode,
 } from '../lib/api';
 import {
   DEFAULT_SETTINGS,
@@ -20,12 +19,11 @@ interface SettingsViewProps {
 
 export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
   const [authLoading, setAuthLoading] = useState(true);
-  const [authSource, setAuthSource] = useState<'env' | 'claimed' | 'unclaimed'>('unclaimed');
   const [authenticated, setAuthenticated] = useState(false);
 
-  // Auth form state
-  const [passcode, setPasscode] = useState('');
-  const [confirmPasscode, setConfirmPasscode] = useState('');
+  // Auth form state (POST /api/v1/auth/login -> { username, password })
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
@@ -41,6 +39,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     try {
       const data = await fetchSettings();
       setForm(data);
+      onSettingsUpdated(data);
     } catch (err) {
       const status = (err as { status?: number }).status;
       if (status === 401) {
@@ -55,69 +54,37 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     } finally {
       setSettingsLoading(false);
     }
-  }, []);
+  }, [onSettingsUpdated]);
 
   const checkAuth = useCallback(async () => {
     setAuthLoading(true);
-    try {
-      const status = await fetchAuthStatus();
-      setAuthSource(status.source);
-      setAuthenticated(status.authenticated);
-      if (status.authenticated) {
-        await loadSettings();
-      }
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Gagal memeriksa status autentikasi.');
-    } finally {
-      setAuthLoading(false);
+    const hasToken = Boolean(getAuthToken());
+    setAuthenticated(hasToken);
+    if (hasToken) {
+      await loadSettings();
     }
+    setAuthLoading(false);
   }, [loadSettings]);
 
   useEffect(() => {
     void checkAuth();
   }, [checkAuth]);
 
-  async function handleSetupSubmit(e: FormEvent) {
-    e.preventDefault();
-    setAuthError(null);
-    if (passcode.trim().length < 6) {
-      setAuthError('Passcode minimal 6 karakter.');
-      return;
-    }
-    if (passcode !== confirmPasscode) {
-      setAuthError('Konfirmasi passcode tidak cocok.');
-      return;
-    }
-    setAuthSubmitting(true);
-    try {
-      await setupAdminPasscode(passcode);
-      setPasscode('');
-      setConfirmPasscode('');
-      setAuthenticated(true);
-      setAuthSource('claimed');
-      await loadSettings();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Gagal menyimpan passcode admin.');
-    } finally {
-      setAuthSubmitting(false);
-    }
-  }
-
   async function handleLoginSubmit(e: FormEvent) {
     e.preventDefault();
     setAuthError(null);
-    if (!passcode.trim()) {
-      setAuthError('Passcode wajib diisi.');
+    if (!username.trim() || !password.trim()) {
+      setAuthError('Username dan password wajib diisi.');
       return;
     }
     setAuthSubmitting(true);
     try {
-      await loginAdminPasscode(passcode);
-      setPasscode('');
+      await loginAdmin(username.trim(), password);
+      setPassword('');
       setAuthenticated(true);
       await loadSettings();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Passcode salah.');
+      setAuthError(err instanceof Error ? err.message : 'Username atau password salah.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -179,101 +146,67 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
   }
 
   if (!authenticated) {
-    const isUnclaimed = authSource === 'unclaimed';
-
     return (
       <div className="max-w-md mx-auto sm:mx-0 bg-white/95 backdrop-blur-sm border border-[#185E45]/12 border-t-[3px] border-t-[#359B5E] rounded-2xl p-6 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#185E45] text-white flex items-center justify-center shrink-0">
-            {isUnclaimed ? <KeyRound size={18} /> : <Lock size={18} />}
+            <Lock size={18} />
           </div>
           <div>
             <h2 className="text-base font-semibold text-[#186A50]">
-              {isUnclaimed ? 'Setup Passcode Admin Awal' : 'Autentikasi Konfigurasi Sistem'}
+              Autentikasi Konfigurasi Sistem
             </h2>
             <p className="text-xs text-[#5A6D65] mt-0.5">
-              {isUnclaimed
-                ? 'Endpoint /api/v1/settings dilindungi. Buat passcode admin pertama untuk mengklaim akses.'
-                : 'Masukkan passcode admin untuk mengakses /api/v1/settings.'}
+              Login admin (POST /api/v1/auth/login) untuk mengakses /api/v1/settings.
             </p>
           </div>
         </div>
 
-        {isUnclaimed ? (
-          <form onSubmit={handleSetupSubmit} className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="setup-passcode" className="block text-xs font-semibold text-[#186A50] mb-1.5">
-                Passcode Admin Baru (min. 6 karakter)
-              </label>
-              <input
-                id="setup-passcode"
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Masukkan passcode..."
-                className="w-full min-h-[44px] px-3 rounded-lg border border-[#185E45]/20 bg-white text-sm text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#359B5E]"
-              />
-            </div>
+        <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
+          <div>
+            <label htmlFor="login-username" className="block text-xs font-semibold text-[#186A50] mb-1.5">
+              Username Admin
+            </label>
+            <input
+              id="login-username"
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Masukkan username admin..."
+              className="w-full min-h-[44px] px-3 rounded-lg border border-[#185E45]/20 bg-white text-sm text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#359B5E]"
+            />
+          </div>
 
-            <div>
-              <label htmlFor="setup-confirm" className="block text-xs font-semibold text-[#186A50] mb-1.5">
-                Konfirmasi Passcode
-              </label>
-              <input
-                id="setup-confirm"
-                type="password"
-                value={confirmPasscode}
-                onChange={(e) => setConfirmPasscode(e.target.value)}
-                placeholder="Ulangi passcode..."
-                className="w-full min-h-[44px] px-3 rounded-lg border border-[#185E45]/20 bg-white text-sm text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#359B5E]"
-              />
-            </div>
+          <div>
+            <label htmlFor="login-password" className="block text-xs font-semibold text-[#186A50] mb-1.5">
+              Password Admin
+            </label>
+            <input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Masukkan password admin..."
+              className="w-full min-h-[44px] px-3 rounded-lg border border-[#185E45]/20 bg-white text-sm text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#359B5E]"
+            />
+          </div>
 
-            {authError && (
-              <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                {authError}
-              </p>
-            )}
+          {authError && (
+            <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+              {authError}
+            </p>
+          )}
 
-            <button
-              type="submit"
-              disabled={authSubmitting}
-              className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-[#185E45] text-white text-sm font-semibold hover:bg-[#144D38] disabled:opacity-60 transition-colors"
-            >
-              {authSubmitting ? 'Menyimpan...' : 'Simpan & Buka Pengaturan'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="login-passcode" className="block text-xs font-semibold text-[#186A50] mb-1.5">
-                Passcode Admin
-              </label>
-              <input
-                id="login-passcode"
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Masukkan passcode admin..."
-                className="w-full min-h-[44px] px-3 rounded-lg border border-[#185E45]/20 bg-white text-sm text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#359B5E]"
-              />
-            </div>
-
-            {authError && (
-              <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                {authError}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={authSubmitting}
-              className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-[#185E45] text-white text-sm font-semibold hover:bg-[#144D38] disabled:opacity-60 transition-colors"
-            >
-              {authSubmitting ? 'Memverifikasi...' : 'Masuk ke Pengaturan'}
-            </button>
-          </form>
-        )}
+          <button
+            type="submit"
+            disabled={authSubmitting}
+            className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-[#185E45] text-white text-sm font-semibold hover:bg-[#144D38] disabled:opacity-60 transition-colors"
+          >
+            {authSubmitting ? 'Memverifikasi...' : 'Masuk ke Pengaturan'}
+          </button>
+        </form>
       </div>
     );
   }

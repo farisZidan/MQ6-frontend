@@ -1,23 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Power, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+import type { DeviceStatusUpdatePayload } from '../hooks/useDashboardSocket';
 import {
   fetchDevicesStatus,
   formatDateTimeId,
   formatRelativeTimeId,
-  updateDeviceStatus,
 } from '../lib/api';
 import type { DeviceStatusItem, SensorReading } from '../shared/telemetry';
 import { DeviceStatusBadge, GasStatusBadge } from './StatusBadge';
 
 interface DevicesViewProps {
-  liveDeviceUpdate: DeviceStatusItem | null;
+  liveDeviceUpdate: DeviceStatusUpdatePayload | null;
   liveReading: SensorReading | null;
 }
 
 export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps) {
   const [devices, setDevices] = useState<DeviceStatusItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadDevices = useCallback(async () => {
@@ -37,14 +36,39 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
     void loadDevices();
   }, [loadDevices]);
 
-  // Apply real-time Socket.IO device:status updates
+  // Apply real-time Socket.IO device:status updates ({ deviceId, deviceCode, connectionStatus, lastSeenAt })
   useEffect(() => {
     if (!liveDeviceUpdate) return;
     setDevices((prev) => {
-      const exists = prev.some((d) => d.deviceId === liveDeviceUpdate.deviceId);
-      if (!exists) return [...prev, liveDeviceUpdate];
-      return prev.map((d) =>
-        d.deviceId === liveDeviceUpdate.deviceId ? liveDeviceUpdate : d
+      const idx = prev.findIndex(
+        (d) =>
+          (liveDeviceUpdate.deviceId && d.deviceId === liveDeviceUpdate.deviceId) ||
+          (liveDeviceUpdate.deviceCode && d.deviceCode === liveDeviceUpdate.deviceCode)
+      );
+      if (idx === -1) {
+        return [
+          ...prev,
+          {
+            deviceId: liveDeviceUpdate.deviceId || liveDeviceUpdate.deviceCode,
+            deviceCode: liveDeviceUpdate.deviceCode || liveDeviceUpdate.deviceId,
+            name: liveDeviceUpdate.deviceCode || liveDeviceUpdate.deviceId,
+            location: '-',
+            sensorType: 'MQ-6',
+            status: liveDeviceUpdate.connectionStatus,
+            last_seen_at: liveDeviceUpdate.lastSeenAt,
+            lastRawValue: null,
+            lastGasStatus: 'NORMAL',
+          },
+        ];
+      }
+      return prev.map((d, i) =>
+        i === idx
+          ? {
+              ...d,
+              status: liveDeviceUpdate.connectionStatus,
+              last_seen_at: liveDeviceUpdate.lastSeenAt,
+            }
+          : d
       );
     });
   }, [liveDeviceUpdate]);
@@ -54,7 +78,8 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
     if (!liveReading) return;
     setDevices((prev) =>
       prev.map((d) =>
-        d.deviceId === liveReading.deviceId
+        (liveReading.deviceId && d.deviceId === liveReading.deviceId) ||
+        (liveReading.deviceCode && d.deviceCode === liveReading.deviceCode)
           ? {
               ...d,
               status: 'ONLINE',
@@ -66,19 +91,6 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
       )
     );
   }, [liveReading]);
-
-  async function handleToggleStatus(device: DeviceStatusItem) {
-    const nextStatus = device.status === 'ONLINE' ? 'OFFLINE' : 'ONLINE';
-    setTogglingId(device.deviceId);
-    setError(null);
-    try {
-      await updateDeviceStatus(device.deviceId, nextStatus);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengubah status perangkat.');
-    } finally {
-      setTogglingId(null);
-    }
-  }
 
   const onlineCount = devices.filter((d) => d.status === 'ONLINE').length;
 
@@ -124,11 +136,9 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {devices.map((device) => {
-            const isOnline = device.status === 'ONLINE';
-            const isBusy = togglingId === device.deviceId;
             return (
               <article
-                key={device.deviceId}
+                key={device.deviceId || device.deviceCode}
                 className="bg-white/95 backdrop-blur-sm border border-[#185E45]/12 border-t-[3px] border-t-[#359B5E] rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -145,11 +155,13 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
 
                 <div className="text-xs text-[#233830] space-y-2 rounded-xl bg-[#EBF3EE]/70 border border-[#185E45]/10 p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#5A6D65]">Lokasi</span>
-                    <span className="font-medium text-[#1E2B26] text-right">{device.location}</span>
+                    <span className="text-[#5A6D65]">Firmware</span>
+                    <span className="font-mono font-medium text-[#1E2B26] text-right">
+                      {device.firmwareVersion ? `v${device.firmwareVersion}` : '-'}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#5A6D65]">Terakhir Aktif (last_seen_at)</span>
+                    <span className="text-[#5A6D65]">Terakhir Aktif (lastSeenAt)</span>
                     <span className="font-mono text-[#1E2B26] text-right" title={formatDateTimeId(device.last_seen_at)}>
                       {formatRelativeTimeId(device.last_seen_at)}
                     </span>
@@ -169,20 +181,9 @@ export function DevicesView({ liveDeviceUpdate, liveReading }: DevicesViewProps)
                   <span className="text-[11px] font-mono text-[#5A6D65]">
                     {formatDateTimeId(device.last_seen_at)}
                   </span>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void handleToggleStatus(device)}
-                    aria-label={`${isOnline ? 'Set Offline' : 'Set Online'} perangkat ${device.deviceCode || device.deviceId}`}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                      isOnline
-                        ? 'border-[#185E45]/20 bg-[#EBF3EE] text-[#185E45] hover:bg-[#DCE9E1]'
-                        : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                    }`}
-                  >
-                    <Power size={13} />
-                    <span>{isBusy ? 'Memproses...' : isOnline ? 'Simulasi Offline' : 'Hubungkan'}</span>
-                  </button>
+                  <span className="text-[11px] font-mono text-[#186A50] font-semibold">
+                    {device.isActive === false ? 'Nonaktif' : 'Terdaftar'}
+                  </span>
                 </div>
               </article>
             );
