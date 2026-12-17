@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Activity,
   Bell,
   Cpu,
   History,
@@ -206,17 +205,20 @@ export default function App() {
     <div className="min-h-screen flex megamendung-backdrop text-[#1E2B26]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white/95 backdrop-blur-md border-r border-[#185E45]/12 z-30">
-        <div className="h-16 px-6 flex items-center border-b border-[#185E45]/12">
+        <div className="h-[70px] px-6 flex items-center border-b border-[#185E45]/12">
           <a
             href="#dashboard"
             onClick={(e) => {
               e.preventDefault();
               setActiveTab('dashboard');
             }}
-            className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#185E45] whitespace-nowrap"
+            className="flex items-center gap-2.5 text-[#359B8E] whitespace-nowrap"
           >
-            <Activity size={20} className="text-[#359B5E] shrink-0" aria-hidden="true" />
-            <span>GasGuard</span>
+            <img
+              src="/assets/mevara-logo.svg"
+              alt="Mevara — Safety for Every Space"
+              className="h-auto w-[190px] shrink-0"
+            />
           </a>
         </div>
 
@@ -264,8 +266,13 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
         {/* Desktop Top Header (Forest Jade Megamendung Banner) */}
-        <header className="hidden lg:flex h-16 px-8 items-center justify-between gap-8 megamendung-jade text-white border-b border-[#144D38] sticky top-0 z-20">
+        <header className="hidden lg:flex h-[62px] px-8 items-center justify-between gap-8 megamendung-jade text-white border-b border-[#144D38] sticky top-0 z-20">
           <div className="flex items-center gap-4 min-w-0">
+            <img
+              src="/assets/mevara-mark.svg"
+              alt=""
+              className="h-8 w-8 shrink-0"
+            />
             <h1 className="text-lg font-semibold text-white truncate">
               {currentNav.title}
             </h1>
@@ -275,7 +282,11 @@ export default function App() {
         {/* Mobile Compact Top Bar (52px height, Forest Jade Megamendung) */}
         <header className="lg:hidden sticky top-0 z-20 h-[52px] px-4 megamendung-jade text-white border-b border-[#144D38] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <Activity size={18} className="text-[#8CE0AC] shrink-0" aria-hidden="true" />
+            <img
+              src="/assets/mevara-mark.svg"
+              alt=""
+              className="h-7 w-7 shrink-0"
+            />
             <span className="text-sm font-bold text-white truncate">
               {currentNav.title}
             </span>
